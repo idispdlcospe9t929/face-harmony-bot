@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#ffffff"/>
+<title>FaceHarmony</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* ── Reset & Base ─────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#ffffff;
+  --bg2:#f7f7f7;
+  --card:#ffffff;
+  --text:#1a1a1a;
+  --sub:#8e8e93;
+  --accent:#34C759;
+  --accent2:#30b350;
+  --score-color:#34C759;
+  --badge-bg:#e8f8ee;
+  --badge-text:#2a9d4e;
+  --bar-track:#e5e5ea;
+  --chevron:#c7c7cc;
+  --shadow:0 1px 3px rgba(0,0,0,.07);
+  --radius:14px;
+  --tab-active:#34C759;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1c1e;--bg2:#2c2c2e;--card:#2c2c2e;
+    --text:#f2f2f7;--sub:#98989f;
+    --badge-bg:#1a3a25;--badge-text:#4cd97a;
+    --bar-track:#3a3a3c;--chevron:#48484a;
+    --shadow:0 1px 3px rgba(0,0,0,.3);
+  }
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Roboto,sans-serif;font-size:16px;overflow-x:hidden}
+
+/* ── Upload Screen ────────────────────────────────────────────────── */
+#upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;padding:32px 24px;gap:0;background:var(--bg)}
+.upload-icon{width:96px;height:96px;border-radius:28px;background:linear-gradient(145deg,#e8f8ee,#d0f0de);display:flex;align-items:center;justify-content:center;margin-bottom:28px;box-shadow:0 8px 24px rgba(52,199,89,.18)}
+.upload-icon svg{width:48px;height:48px}
+.upload-title{font-size:26px;font-weight:700;letter-spacing:-.5px;margin-bottom:10px;text-align:center}
+.upload-sub{font-size:15px;color:var(--sub);text-align:center;line-height:1.55;margin-bottom:36px;max-width:280px}
+.upload-btn{width:100%;max-width:320px;height:54px;border-radius:16px;border:none;background:var(--accent);color:#fff;font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:-.2px;transition:transform .12s,opacity .12s}
+.upload-btn:active{transform:scale(.97);opacity:.9}
+.upload-btn.secondary{background:var(--bg2);color:var(--text);margin-top:12px}
+.tips{margin-top:32px;background:var(--bg2);border-radius:14px;padding:16px;width:100%;max-width:320px}
+.tips-title{font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.tip{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text);padding:4px 0}
+.tip-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}
+input[type=file]{display:none}
+
+/* ── Processing Screen ────────────────────────────────────────────── */
+#processing-screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;padding:24px;gap:0;background:var(--bg)}
+.spinner-wrap{position:relative;width:100px;height:100px;margin-bottom:32px}
+.spinner-ring{width:100px;height:100px;border-radius:50%;border:4px solid var(--bar-track);border-top-color:var(--accent);animation:spin .9s linear infinite;position:absolute}
+.spinner-inner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-title{font-size:22px;font-weight:700;margin-bottom:10px}
+.proc-steps{width:100%;max-width:300px;margin-top:20px}
+.proc-step{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:14px;color:var(--sub);transition:color .3s}
+.proc-step.done{color:var(--accent)}
+.proc-step.active{color:var(--text);font-weight:500}
+.step-icon{width:20px;height:20px;border-radius:50%;background:var(--bar-track);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;transition:background .3s}
+.proc-step.done .step-icon{background:var(--accent);color:#fff}
+.proc-step.active .step-icon{background:var(--accent);color:#fff;animation:pulse .8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+/* ── Results Screen ───────────────────────────────────────────────── */
+#results-screen{display:none;flex-direction:column;min-height:100dvh;background:var(--bg)}
+
+/* Header */
+.header{position:sticky;top:0;z-index:100;background:var(--bg);padding:16px 20px 0;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.header-title{font-size:20px;font-weight:700;letter-spacing:-.4px}
+.overall-badge{display:flex;align-items:center;gap:6px;background:var(--badge-bg);padding:6px 14px;border-radius:100px}
+.overall-score{font-size:20px;font-weight:800;color:var(--score-color);font-variant-numeric:tabular-nums}
+.overall-label{font-size:12px;color:var(--badge-text);font-weight:600}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none;-ms-overflow-style:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex-shrink:0;padding:7px 14px;border-radius:100px;font-size:13px;font-weight:500;color:var(--sub);background:transparent;border:none;cursor:pointer;transition:all .2s;white-space:nowrap}
+.tab.active{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(52,199,89,.28)}
+.tab-divider{height:1px;background:var(--bar-track);margin-top:12px}
+
+/* Metric List */
+.metrics-list{padding:8px 0 100px}
+.category-header{padding:18px 20px 4px;font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;display:flex;align-items:center;gap:8px}
+.category-score-pill{background:var(--badge-bg);color:var(--badge-text);padding:2px 9px;border-radius:100px;font-size:12px;font-weight:700}
+
+.metric-card{padding:14px 20px 10px;border-bottom:1px solid var(--bar-track);cursor:pointer;transition:background .15s;position:relative}
+.metric-card:active{background:var(--bg2)}
+.metric-card:last-child{border-bottom:none}
+.metric-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.metric-left{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.metric-name{font-size:15px;font-weight:500;color:var(--text);letter-spacing:-.1px}
+.metric-badge{display:inline-flex;align-items:center;background:var(--badge-bg);color:var(--badge-text);padding:2px 9px;border-radius:100px;font-size:12px;font-weight:600;width:fit-content}
+.metric-right{display:flex;align-items:center;gap:2px;flex-shrink:0;margin-left:12px}
+.metric-score{font-size:28px;font-weight:800;color:var(--score-color);letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+.chevrons{display:flex;gap:0}
+.chevron{width:20px;height:20px;display:flex;align-items:center;justify-content:center}
+.chevron svg{width:8px;height:14px;fill:none;stroke:var(--chevron);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chevron.dark svg{stroke:var(--sub)}
+
+/* Progress Bar */
+.bar-wrap{position:relative;height:22px;display:flex;align-items:center}
+.bar-track{width:100%;height:8px;border-radius:100px;overflow:visible;position:relative;background:linear-gradient(to right,#d0d0d5 0%,#c8b090 35%,#d4956a 65%,#e07050 100%)}
+.bar-indicator{position:absolute;width:24px;height:24px;background:var(--card);border:2.5px solid #b0b0b8;border-radius:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.15);transition:left .5s cubic-bezier(.34,1.56,.64,1);z-index:2}
+
+/* Detail Panel */
+.detail-panel{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-radius:24px 24px 0 0;padding:0 0 40px;box-shadow:0 -4px 30px rgba(0,0,0,.12);transform:translateY(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);z-index:200;max-height:75dvh;overflow-y:auto}
+.detail-panel.open{transform:translateY(0)}
+.panel-handle{width:36px;height:4px;background:var(--bar-track);border-radius:2px;margin:12px auto 0}
+.panel-content{padding:20px}
+.panel-name{font-size:18px;font-weight:700;margin-bottom:4px}
+.panel-desc{font-size:14px;color:var(--sub);line-height:1.5;margin-bottom:20px}
+.panel-metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.panel-metric{background:var(--bg2);border-radius:14px;padding:14px}
+.pm-label{font-size:12px;color:var(--sub);margin-bottom:4px}
+.pm-value{font-size:22px;font-weight:800;color:var(--score-color)}
+.pm-unit{font-size:13px;color:var(--sub);margin-left:2px;font-weight:400}
+.panel-close{position:absolute;top:14px;right:16px;width:30px;height:30px;border-radius:50%;background:var(--bar-track);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--sub)}
+
+/* Score color ranges */
+.score-excellent{color:#34C759}
+.score-good{color:#30D158}
+.score-medium{color:#FF9F0A}
+.score-low{color:#FF453A}
+
+/* Bottom bar */
+.bottom-bar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bar-track);padding:12px 20px;padding-bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;backdrop-filter:blur(20px);z-index:100}
+.btn-new{flex:1;height:48px;border-radius:14px;border:none;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn-share{width:48px;height:48px;border-radius:14px;border:none;background:var(--bg2);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px}
+
+/* Error */
+#error-screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;padding:32px;text-align:center;gap:16px}
+.err-icon{font-size:64px}
+.err-title{font-size:22px;font-weight:700}
+.err-sub{font-size:15px;color:var(--sub);line-height:1.5}
+
+/* Transitions */
+.screen{transition:opacity .2s}
+.fade-out{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     UPLOAD SCREEN
+════════════════════════════════════════════════════════════════════ -->
+<div id="upload-screen">
+  <div class="upload-icon">
+    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="24" cy="20" r="8" stroke="#34C759" stroke-width="3"/>
+      <path d="M8 40c0-8.837 7.163-16 16-16s16 7.163 16 16" stroke="#34C759" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="37" cy="11" r="6" fill="#e8f8ee" stroke="#34C759" stroke-width="2.5"/>
+      <path d="M37 8v6M34 11h6" stroke="#34C759" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <h1 class="upload-title">Анализ гармонии лица</h1>
+  <p class="upload-sub">42 параметра: симметрия, пропорции, половой диморфизм и состояние кожи</p>
+
+  <input type="file" id="file-input" accept="image/*" capture="user"/>
+  <button class="upload-btn" onclick="triggerUpload('camera')">
+    <span>📷</span> Сделать фото
+  </button>
+  <button class="upload-btn secondary" onclick="triggerUpload('gallery')">
+    <span>🖼️</span> Выбрать из галереи
+  </button>
+
+  <div class="tips">
+    <div class="tips-title">Для точного анализа</div>
+    <div class="tip"><div class="tip-dot"></div>Фото анфас, взгляд прямо</div>
+    <div class="tip"><div class="tip-dot"></div>Равномерное освещение</div>
+    <div class="tip"><div class="tip-dot"></div>Без очков, без наклона</div>
+    <div class="tip"><div class="tip-dot"></div>Нейтральное выражение</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     PROCESSING SCREEN
+════════════════════════════════════════════════════════════════════ -->
+<div id="processing-screen">
+  <div class="spinner-wrap">
+    <div class="spinner-ring"></div>
+    <div class="spinner-inner">👤</div>
+  </div>
+  <div class="proc-title">Анализирую лицо…</div>
+  <div class="proc-steps">
+    <div class="proc-step" id="step-1">
+      <div class="step-icon">1</div> Обнаружение лица
+    </div>
+    <div class="proc-step" id="step-2">
+      <div class="step-icon">2</div> Разметка ориентиров
+    </div>
+    <div class="proc-step" id="step-3">
+      <div class="step-icon">3</div> Расчёт симметрии
+    </div>
+    <div class="proc-step" id="step-4">
+      <div class="step-icon">4</div> Оценка пропорций
+    </div>
+    <div class="proc-step" id="step-5">
+      <div class="step-icon">5</div> Формирование отчёта
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     RESULTS SCREEN
+════════════════════════════════════════════════════════════════════ -->
+<div id="results-screen">
+  <div class="header">
+    <div class="header-top">
+      <div class="header-title">Результаты анализа</div>
+      <div class="overall-badge">
+        <span class="overall-score" id="overall-score-val">—</span>
+        <span class="overall-label">/ 10</span>
+      </div>
+    </div>
+    <div class="tabs" id="tabs-container"></div>
+    <div class="tab-divider"></div>
+  </div>
+  <div class="metrics-list" id="metrics-list"></div>
+  <div class="bottom-bar">
+    <button class="btn-new" onclick="resetToUpload()">
+      <span>📸</span> Новый анализ
+    </button>
+    <button class="btn-share" onclick="shareResult()" title="Поделиться">📤</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     DETAIL PANEL (bottom sheet)
+════════════════════════════════════════════════════════════════════ -->
+<div id="detail-panel" class="detail-panel">
+  <div class="panel-handle"></div>
+  <button class="panel-close" onclick="closePanel()">✕</button>
+  <div class="panel-content">
+    <div class="panel-name" id="panel-name"></div>
+    <div class="panel-desc" id="panel-desc"></div>
+    <div class="panel-metrics" id="panel-metrics"></div>
+  </div>
+</div>
+<div id="overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:199" onclick="closePanel()"></div>
+
+<!-- ERROR SCREEN -->
+<div id="error-screen">
+  <div class="err-icon">❌</div>
+  <div class="err-title">Лицо не найдено</div>
+  <div class="err-sub" id="error-msg">Попробуйте другое фото с чётким изображением лица анфас.</div>
+  <button class="upload-btn" style="margin-top:8px" onclick="resetToUpload()">Попробовать снова</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// Telegram Web App init
+// ═══════════════════════════════════════════════════════════════════
+const tg = window.Telegram?.WebApp;
+if(tg){
+  tg.ready();
+  tg.expand();
+  tg.enableClosingConfirmation();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════════
+let analysisData   = null;
+let activeCategory = null;
+let allCategories  = [];
+
+// Category display config
+const CAT_CONFIG = {
+  symmetry:    {label:"🔄 Симметрия",       icon:"🔄", color:"#34C759"},
+  proportions: {label:"📐 Пропорции",        icon:"📐", color:"#007AFF"},
+  dimorphism:  {label:"⚥ Диморфизм",         icon:"⚥", color:"#AF52DE"},
+  angularity:  {label:"🔲 Угловатость",      icon:"🔲", color:"#FF9F0A"},
+  dynamics:    {label:"🌿 Кожа",             icon:"🌿", color:"#FF6B35"},
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// File upload
+// ═══════════════════════════════════════════════════════════════════
+function triggerUpload(source){
+  const inp = document.getElementById("file-input");
+  inp.removeAttribute("capture");
+  if(source === "camera") inp.setAttribute("capture","user");
+  inp.click();
+}
+
+document.getElementById("file-input").addEventListener("change", async e => {
+  const file = e.target.files?.[0];
+  if(!file) return;
+  e.target.value = "";
+
+  showScreen("processing");
+  animateSteps();
+
+  try {
+    const result = await uploadAndAnalyze(file);
+    analysisData = result;
+    renderResults(result);
+    showScreen("results");
+  } catch(err){
+    document.getElementById("error-msg").textContent = err.message || "Неизвестная ошибка";
+    showScreen("error");
+  }
+});
+
+async function uploadAndAnalyze(file){
+  // 1. Ресайз на клиенте до 640×480
+  const blob = await resizeImage(file, 640, 480);
+
+  // 2. Проверяем: пришли данные через ?result=ID или нужно звать API
+  const params = new URLSearchParams(window.location.search);
+  const resultId = params.get("result");
+
+  if(resultId){
+    const r = await fetch(`/api/result/${resultId}`);
+    if(!r.ok) throw new Error("Результат не найден");
+    return r.json();
+  }
+
+  // 3. Прямой анализ через API
+  const fd = new FormData();
+  fd.append("file", blob, "face.jpg");
+  const resp = await fetch("/api/analyze", { method:"POST", body:fd });
+  if(!resp.ok){
+    const err = await resp.json().catch(()=>({}));
+    throw new Error(err.detail || `Ошибка сервера ${resp.status}`);
+  }
+  return resp.json();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Image resize (клиентская сторона)
+// ═══════════════════════════════════════════════════════════════════
+function resizeImage(file, maxW, maxH){
+  return new Promise(res => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(maxW/img.width, maxH/img.height, 1);
+      const c = document.createElement("canvas");
+      c.width  = img.width  * scale;
+      c.height = img.height * scale;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => res(b), "image/jpeg", 0.88);
+    };
+    img.src = url;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Processing animation
+// ═══════════════════════════════════════════════════════════════════
+function animateSteps(){
+  const steps = ["step-1","step-2","step-3","step-4","step-5"];
+  const delays = [0, 1200, 2400, 3800, 5200];
+  steps.forEach((id, i) => {
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if(!el) return;
+      if(i > 0) document.getElementById(steps[i-1])?.classList.replace("active","done");
+      el.classList.add("active");
+    }, delays[i]);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Render results
+// ═══════════════════════════════════════════════════════════════════
+function renderResults(data){
+  const overall = data.overall_score ?? 0;
+  document.getElementById("overall-score-val").textContent = overall.toFixed(1);
+
+  const cats = data.categories ?? {};
+  allCategories = Object.keys(cats);
+  activeCategory = allCategories[0] ?? null;
+
+  // Tabs
+  const tabsEl = document.getElementById("tabs-container");
+  tabsEl.innerHTML = "";
+  allCategories.forEach(key => {
+    const cfg = CAT_CONFIG[key] ?? {label: cats[key].name ?? key, icon:"📊"};
+    const btn = document.createElement("button");
+    btn.className = "tab" + (key === activeCategory ? " active" : "");
+    btn.textContent = cfg.label;
+    btn.onclick = () => switchTab(key);
+    tabsEl.appendChild(btn);
+  });
+
+  renderCategory(activeCategory, cats[activeCategory]);
+}
+
+function switchTab(key){
+  activeCategory = key;
+  document.querySelectorAll(".tab").forEach((t, i) => {
+    t.classList.toggle("active", allCategories[i] === key);
+  });
+  const cats = analysisData?.categories ?? {};
+  renderCategory(key, cats[key]);
+}
+
+function renderCategory(key, cat){
+  const list = document.getElementById("metrics-list");
+  list.innerHTML = "";
+
+  if(!cat?.metrics) return;
+
+  const cfg = CAT_CONFIG[key] ?? {};
+  const note = cat.note ? `<div style="padding:12px 20px;font-size:13px;color:var(--sub)">${cat.note}</div>` : "";
+
+  // Category header
+  const hdr = document.createElement("div");
+  hdr.className = "category-header";
+  hdr.innerHTML = `${cfg.label ?? cat.name}
+    <span class="category-score-pill">${(cat.score??0).toFixed(1)}</span>`;
+  list.appendChild(hdr);
+
+  if(note){ const n = document.createElement("div"); n.innerHTML=note; list.appendChild(n); }
+
+  const metrics = cat.metrics;
+  Object.entries(metrics).forEach(([name, m]) => {
+    const card = buildMetricCard(name, m);
+    list.appendChild(card);
+  });
+}
+
+function buildMetricCard(name, m){
+  const score   = m.score   ?? 0;
+  const raw     = m.raw_value ?? 0;
+  const unit    = m.unit    ?? "";
+  const desc    = m.description ?? "";
+
+  // Bar position: lower score → indicator further right (more asymmetry = worse)
+  // score 10 = 5% from left, score 0 = 95%
+  const barPct = 100 - (score / 10) * 90;   // 10% when perfect, 100% when worst
+  const indicatorPct = Math.max(5, Math.min(95, barPct));
+
+  const scoreClass = score >= 9 ? "score-excellent"
+                   : score >= 7.5 ? "score-good"
+                   : score >= 6 ? "score-medium" : "score-low";
+
+  // Format display value
+  let displayVal = unit === "%" ? `${raw}%`
+                 : unit === "мм" ? `${raw}мм`
+                 : unit === "°" ? `${raw}°`
+                 : unit === "px" ? `${Math.round(raw)}px`
+                 : raw !== 0 ? String(raw) : "—";
+
+  if(m.raw_value === 0 && unit === "балл") displayVal = "β";
+
+  const card = document.createElement("div");
+  card.className = "metric-card";
+  card.innerHTML = `
+    <div class="metric-row">
+      <div class="metric-left">
+        <div class="metric-name">${name}</div>
+        <div class="metric-badge">${displayVal}</div>
+      </div>
+      <div class="metric-right">
+        <div class="metric-score ${scoreClass}">${score.toFixed(2)}</div>
+        <div class="chevrons">
+          <div class="chevron dark">
+            <svg viewBox="0 0 8 14"><polyline points="1,1 7,7 1,13"/></svg>
+          </div>
+          <div class="chevron">
+            <svg viewBox="0 0 8 14"><polyline points="1,1 7,7 1,13"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-track">
+        <div class="bar-indicator" style="left:${indicatorPct}%"></div>
+      </div>
+    </div>`;
+
+  card.addEventListener("click", () => openPanel(name, m));
+  return card;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Detail panel
+// ═══════════════════════════════════════════════════════════════════
+function openPanel(name, m){
+  document.getElementById("panel-name").textContent = name;
+  document.getElementById("panel-desc").textContent = m.description ?? "";
+
+  const score = m.score ?? 0;
+  const raw   = m.raw_value ?? 0;
+  const unit  = m.unit ?? "";
+  const ideal = m.ideal ?? "—";
+
+  const scoreClass = score >= 9 ? "score-excellent"
+                   : score >= 7.5 ? "score-good"
+                   : score >= 6 ? "score-medium" : "score-low";
+
+  const grade = score >= 9.5 ? "Идеально ✨"
+              : score >= 9   ? "Отлично 🏆"
+              : score >= 8   ? "Хорошо ⭐"
+              : score >= 7   ? "Выше среднего 👍"
+              : score >= 6   ? "Среднее 😐"
+              : "Есть потенциал 💪";
+
+  document.getElementById("panel-metrics").innerHTML = `
+    <div class="panel-metric">
+      <div class="pm-label">Балл</div>
+      <div class="pm-value ${scoreClass}">${score.toFixed(2)}<span class="pm-unit">/10</span></div>
+    </div>
+    <div class="panel-metric">
+      <div class="pm-label">Значение</div>
+      <div class="pm-value" style="font-size:18px">${raw}${unit ? '<span class="pm-unit">'+unit+'</span>' : ""}</div>
+    </div>
+    <div class="panel-metric">
+      <div class="pm-label">Идеал</div>
+      <div class="pm-value" style="font-size:16px;color:var(--text)">${ideal}</div>
+    </div>
+    <div class="panel-metric">
+      <div class="pm-label">Оценка</div>
+      <div class="pm-value" style="font-size:14px;color:var(--text)">${grade}</div>
+    </div>`;
+
+  document.getElementById("detail-panel").classList.add("open");
+  document.getElementById("overlay").style.display = "block";
+  if(tg) tg.HapticFeedback?.impactOccurred("light");
+}
+
+function closePanel(){
+  document.getElementById("detail-panel").classList.remove("open");
+  document.getElementById("overlay").style.display = "none";
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Screen navigation
+// ═══════════════════════════════════════════════════════════════════
+function showScreen(name){
+  ["upload","processing","results","error"].forEach(s => {
+    document.getElementById(s+"-screen").style.display = "none";
+  });
+  const el = document.getElementById(name+"-screen");
+  el.style.display = "flex";
+  el.style.flexDirection = "column";
+}
+
+function resetToUpload(){
+  showScreen("upload");
+  // Reset steps
+  ["step-1","step-2","step-3","step-4","step-5"].forEach(id => {
+    const el = document.getElementById(id);
+    if(el){ el.classList.remove("active","done"); }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Share
+// ═══════════════════════════════════════════════════════════════════
+function shareResult(){
+  if(!analysisData) return;
+  const score = analysisData.overall_score ?? 0;
+  const text  = `Мой результат FaceHarmony: ${score}/10 🔬\nПроверь свою гармонию лица!`;
+  if(tg?.switchInlineQuery){
+    tg.switchInlineQuery(text);
+  } else if(navigator.share){
+    navigator.share({title:"FaceHarmony", text});
+  } else {
+    navigator.clipboard?.writeText(text);
+    if(tg) tg.showAlert("Результат скопирован!");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Init: проверяем наличие result_id в URL
+// ═══════════════════════════════════════════════════════════════════
+async function initFromUrl(){
+  const params   = new URLSearchParams(window.location.search);
+  const resultId = params.get("result");
+  if(!resultId){ showScreen("upload"); return; }
+
+  showScreen("processing");
+  animateSteps();
+  try {
+    const r = await fetch(`/api/result/${resultId}`);
+    if(!r.ok) throw new Error("Результат не найден");
+    const data = await r.json();
+    analysisData = data;
+    renderResults(data);
+    showScreen("results");
+  } catch(e){
+    document.getElementById("error-msg").textContent = e.message;
+    showScreen("error");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Demo data for offline preview
+// ═══════════════════════════════════════════════════════════════════
+function loadDemoData(){
+  return {
+    overall_score: 8.72,
+    id: "demo0001",
+    categories: {
+      symmetry: {
+        name:"Симметрия", score:9.01,
+        metrics:{
+          "Асимметрия крыльев носа":  {raw_value:4.4,  unit:"%",  score:8.44, description:"Разница расстояний от кончика носа до крыльев"},
+          "Асимметрия глаз":          {raw_value:5.9,  unit:"%",  score:8.46, description:"Разница площади глазных щелей"},
+          "Асимметрия рта":           {raw_value:4.2,  unit:"%",  score:8.61, description:"Симметрия уголков рта"},
+          "Асимметрия челюсти":       {raw_value:5.2,  unit:"%",  score:9.01, description:"Симметрия углов нижней челюсти"},
+          "Асимметрия скул":          {raw_value:3.4,  unit:"%",  score:9.32, description:"Проекция скуловых дуг"},
+          "Вертикальная асимметрия":  {raw_value:0.9,  unit:"мм", score:9.51, description:"Вертикальный сдвиг центров глаз"},
+          "Асимметрия висков":        {raw_value:2.9,  unit:"%",  score:9.55, description:"Симметрия височных областей"},
+          "Асимметрия спинки носа":   {raw_value:1.5,  unit:"%",  score:9.70, description:"Отклонение спинки носа от срединной оси"},
+        }
+      },
+      proportions: {
+        name:"Пропорции (анфас)", score:8.55,
+        metrics:{
+          "fWHR (ширина/высота)":             {raw_value:1.93, unit:"",   score:9.20, ideal:"1.9–2.0", description:"Ширина скул / высота брови–рот"},
+          "Правило третей":                   {raw_value:3.2,  unit:"% откл.", score:8.40, description:"Деление лица на три равные части"},
+          "МЗР / ширина скул":                {raw_value:0.46, unit:"",   score:9.50, ideal:"0.44–0.48", description:"Межзрачковое расстояние / ширина скул"},
+          "Ширина рта / носа":                {raw_value:1.61, unit:"",   score:9.80, ideal:"φ=1.618", description:"Золотое сечение рот/нос"},
+          "Средняя / нижняя треть":           {raw_value:1.04, unit:"",   score:8.90, ideal:"0.9–1.1", description:"Баланс средней и нижней трети лица"},
+          "Кантальный наклон":                {raw_value:-2.1, unit:"°",  score:8.70, ideal:"-5°…+3°", description:"Угол глазной щели"},
+          "Межкантальный индекс":             {raw_value:0.98, unit:"",   score:9.10, ideal:"~1.0", description:"Расстояние между внутренними углами глаз / ширина глаза"},
+          "Индекс глазной щели":              {raw_value:0.31, unit:"",   score:8.80, ideal:"0.28–0.36", description:"Высота / ширина глазной щели"},
+          "Наклон бровей":                    {raw_value:5.8,  unit:"°",  score:8.60, ideal:"3°–8°", description:"Угол наклона бровей"},
+          "Расстояние бровь–глаз":            {raw_value:3.4,  unit:"% лица", score:8.90, ideal:"2.5–4.5%", description:"Расстояние от брови до верхнего века"},
+          "Фронто-зигоматический индекс":     {raw_value:1.28, unit:"",   score:8.50, ideal:"1.2–1.4", description:"Ширина скул / ширина нижней челюсти"},
+          "Индекс положения скул":            {raw_value:0.13, unit:"",   score:8.70, ideal:"0.10–0.18", description:"Вертикальное положение скул"},
+          "Симметрия бровей":                 {raw_value:2.1,  unit:"%",  score:9.00, description:"Разница высоты пиков бровей"},
+          "Симметрия глаз":                   {raw_value:3.8,  unit:"%",  score:8.80, description:"Разница площади глазных щелей"},
+        }
+      },
+      dimorphism: {
+        name:"Половой диморфизм", score:8.38,
+        metrics:{
+          "fWHR-порог (маскулинность)": {raw_value:1.93, unit:"", score:8.50, description:"fWHR >1.9 = маскулинный"},
+          "Толщина бровей":             {raw_value:3.1,  unit:"% лица", score:8.20, description:"Высота бровей / высота лица"},
+          "Высота нижней трети":        {raw_value:33.8, unit:"% лица", score:8.40, description:"Нос–подбородок / высота лица"},
+          "Кантальный наклон (тип)":    {raw_value:-2.1, unit:"°", score:8.40, description:"Тип: Нейтральный (→)"},
+        }
+      },
+      angularity: {
+        name:"Угловатость", score:8.10,
+        metrics:{
+          "Бигониальная ширина":        {raw_value:384, unit:"px", score:7.80, description:"Расстояние между углами нижней челюсти"},
+          "Скулы / челюсть (индекс)":  {raw_value:1.28, unit:"",  score:8.50, ideal:"1.2–1.4", description:"Ширина скул / ширина челюсти"},
+          "Угол нижней челюсти":       {raw_value:135.2,unit:"°", score:8.00, ideal:"120°–155°", description:"Угол при вершине нижней челюсти"},
+        }
+      },
+      dynamics: {
+        name:"Динамика кожи", score:8.42,
+        note:"⚠️ Модуль в разработке — значения предварительные",
+        metrics:{
+          "Акне":                 {raw_value:0, unit:"балл", score:8.5, description:"Состояние кожи (акне)"},
+          "Постакне":             {raw_value:0, unit:"балл", score:8.0, description:"Следы постакне"},
+          "Покраснение склер":    {raw_value:0, unit:"балл", score:9.0, description:"Белки глаз"},
+          "Опущение век (птоз)":  {raw_value:0, unit:"балл", score:8.5, description:"Птоз"},
+          "Носогубные складки":   {raw_value:0, unit:"балл", score:8.0, description:"Выраженность складок"},
+          "Мешки под глазами":    {raw_value:0, unit:"балл", score:8.5, description:"Периорбитальный отёк"},
+        }
+      }
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Boot
+// ═══════════════════════════════════════════════════════════════════
+(async () => {
+  const params   = new URLSearchParams(window.location.search);
+  const resultId = params.get("result");
+  const demo     = params.get("demo");
+
+  if(demo === "1"){
+    // Показать демо без сервера
+    analysisData = loadDemoData();
+    renderResults(analysisData);
+    showScreen("results");
+  } else if(resultId){
+    await initFromUrl();
+  } else {
+    showScreen("upload");
+  }
+
+  // Animate indicator bars after render
+  setTimeout(() => {
+    document.querySelectorAll(".bar-indicator").forEach(el => {
+      const target = el.style.left;
+      el.style.left = "50%";
+      requestAnimationFrame(() => { el.style.left = target; });
+    });
+  }, 100);
+})();
+</script>
+</body>
+</html>

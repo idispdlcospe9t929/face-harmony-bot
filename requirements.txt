@@ -1,0 +1,29 @@
+# FaceHarmony Bot — зависимости
+# Установка: pip install -r requirements.txt
+
+# Telegram Bot Framework
+aiogram==3.10.0
+
+# Веб-сервер для Mini App
+fastapi==0.111.0
+uvicorn==0.30.1
+python-multipart==0.0.9
+aiofiles==23.2.1
+
+# Анализ лица (MediaPipe — лёгкий, работает на Android arm64)
+mediapipe==0.10.14
+opencv-python-headless==4.9.0.80
+
+# Математика
+numpy==1.26.4
+scipy==1.13.0
+
+# Изображения
+Pillow==10.3.0
+
+# База данных (встроенный SQLite)
+aiosqlite==0.20.0
+
+# Утилиты
+python-dotenv==1.0.1
+httpx==0.27.0
